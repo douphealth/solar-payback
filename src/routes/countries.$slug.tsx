@@ -1,7 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowRight, ExternalLink, FileCheck2, Languages, WalletCards } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
-import { citiesForCountry, getCountry, SITE_URL } from "@/lib/cities";
+import { citiesForCountry, getCountry, otherCountries, SITE_URL } from "@/lib/cities";
 import { getDirectoryProfiles } from "@/lib/pvgis.functions";
 import { calculate, DEFAULTS, num } from "@/lib/solar";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,7 @@ function CountryPage() {
       <section className="rounded-3xl bg-night p-7 text-night-foreground shadow-soft"><h2 className="text-3xl font-semibold">Before you trust a payback quote</h2><ul className="mt-5 space-y-4">{country.checklist.map((item, i) => <li key={item} className="flex gap-3 text-night-muted"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sun text-xs font-bold text-night">{i + 1}</span><span>{item}</span></li>)}</ul></section>
       <aside className="rounded-3xl border border-border bg-card p-7 shadow-soft"><h2 className="text-2xl font-semibold">Verify the current rules</h2><p className="mt-3 text-sm leading-relaxed text-muted-foreground">Incentives, export arrangements and eligibility can change. We do not claim a grant or tariff without a current, installation-specific source.</p><a href={country.officialSource} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-border p-4 text-sm font-semibold hover:border-primary hover:text-primary">{country.officialSourceLabel}<ExternalLink className="h-4 w-4 shrink-0" /></a><p className="mt-3 text-xs text-muted-foreground">Official starting point, not a determination of eligibility. Confirm the exact scheme and effective date for your address.</p></aside>
     </div>
+    <section className="mt-10"><h2 className="text-2xl font-semibold">Solar payback in other countries</h2><div className="mt-4 flex flex-wrap gap-2">{otherCountries(country.slug).map((c) => <Link key={c.slug} to="/countries/$slug" params={{ slug: c.slug }} className="rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold hover:border-primary hover:text-primary">Solar panels in {c.name}</Link>)}</div></section>
   </main><SiteFooter /></div>;
 }
 function Info({ icon: Icon, label, value }: { icon: typeof WalletCards; label: string; value: string }) { return <div className="rounded-2xl border border-border bg-card p-5 shadow-soft"><Icon className="h-5 w-5 text-primary" /><p className="mt-3 text-xs text-muted-foreground">{label}</p><p className="mt-1 font-semibold">{value}</p></div>; }

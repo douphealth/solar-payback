@@ -61,4 +61,9 @@ export const getCity = (slug: string) => CITIES.find((c) => c.slug === slug);
 export const getCountry = (slug: string) => COUNTRY_GUIDES.find((c) => c.slug === slug);
 export const citiesForCountry = (slug: string) => CITIES.filter((c) => c.countrySlug === slug);
 export const currencyForCountry = (country: string): Currency => country === "United Kingdom" ? "GBP" : country === "Poland" ? "PLN" : "EUR";
+/** The next n country guides after this one, wrapping round, so every guide is linked from n others. */
+export const otherCountries = (slug: string, n = 6): CountryGuide[] => {
+  const i = COUNTRY_GUIDES.findIndex((c) => c.slug === slug), len = COUNTRY_GUIDES.length;
+  return Array.from({ length: Math.min(n, len - 1) }, (_, k) => COUNTRY_GUIDES[(i + k + 1) % len] as CountryGuide);
+};
 export const SITE_URL = "https://solarpayback.shop";
