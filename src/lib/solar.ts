@@ -55,7 +55,8 @@ export type YearRow = {
 export type Result = {
   upfront: number;
   years: YearRow[];
-  payback: number | null;
+  payback: number | null; // year from which the cash position stays positive, later replacement costs included
+  firstBreakEven: number | null; // first time it reaches zero; earlier than payback when a replacement pulls it below again
   npv: number;
   irr: number | null;
   totalNet: number;
@@ -65,13 +66,14 @@ export type Result = {
   lcoe: number;
 };
 
+export const MAX_COST_PER_KW = 50000; // wide enough for quotes in zloty
 export function validate(i: Inputs): void {
   const chk = (n: number, lo: number, hi: number, name: string) => {
     if (!Number.isFinite(n) || n < lo || n > hi) throw new RangeError(`Invalid ${name}`);
   };
   chk(i.annualKwhPerKwp, 100, 3000, "yield");
   chk(i.systemKw, 0.5, 1000, "system size");
-  chk(i.costPerKw, 100, 10000, "cost");
+  chk(i.costPerKw, 100, MAX_COST_PER_KW, "cost");
   chk(i.grant, 0, 1e7, "grant");
   chk(i.annualUsageKwh, 0, 1e8, "usage");
   chk(i.importPrice, 0, 5, "import price");
@@ -84,13 +86,14 @@ export function validate(i: Inputs): void {
   chk(i.omPerKwYear, 0, 500, "maintenance");
   chk(i.omEscalationPct, -10, 20, "maintenance escalation");
   chk(i.inverterReplacementCost, 0, 1e7, "replacement cost");
-  if (!Number.isInteger(i.inverterReplacementYear) || i.inverterReplacementYear < 0 || i.inverterReplacementYear > i.lifetime) throw new RangeError("Invalid replacement year");
+  // A replacement planned after the end of the analysis simply never happens in it.
+  if (!Number.isInteger(i.inverterReplacementYear) || i.inverterReplacementYear < 0 || i.inverterReplacementYear > 50) throw new RangeError("Invalid replacement year");
   if (!Number.isInteger(i.lifetime) || i.lifetime < 1 || i.lifetime > 50) throw new RangeError("Invalid lifetime");
 }
 
 export function irr(upfront: number, flows: number[]): number | null {
   const npvAt = (r: number) => flows.reduce((s, cf, t) => s + cf / Math.pow(1 + r, t + 1), -upfront);
-  let lo = -0.99, hi = 1;
+  let lo = -0.99, hi = 10;
   if (npvAt(lo) * npvAt(hi) > 0) return null;
   for (let k = 0; k < 200; k++) {
     const mid = (lo + hi) / 2;
@@ -106,6 +109,7 @@ export function calculate(i: Inputs): Result {
   let cumulative = -upfront;
   let npv = -upfront;
   let payback: number | null = upfront === 0 ? 0 : null;
+  let firstBreakEven = payback;
   let discGen = 0, discCost = upfront;
   for (let y = 1; y <= i.lifetime; y++) {
     const generation = i.annualKwhPerKwp * i.systemKw * Math.pow(1 - i.degradationPct / 100, y - 1);
@@ -123,7 +127,9 @@ export function calculate(i: Inputs): Result {
     npv += cashflow / d;
     discGen += generation / d;
     discCost += (om + replacement) / d;
-    if (payback === null && prev < 0 && cumulative >= 0 && cashflow > 0) payback = y - 1 + -prev / cashflow;
+    if (cumulative < 0) payback = null;
+    else if (payback === null && prev < 0 && cashflow > 0) payback = y - 1 + -prev / cashflow;
+    firstBreakEven ??= payback;
     rows.push({ year: y, generation, selfUsed, exported, savings, om, replacement, cashflow, cumulative });
   }
   const y1 = rows[0]!;
@@ -131,6 +137,7 @@ export function calculate(i: Inputs): Result {
     upfront,
     years: rows,
     payback,
+    firstBreakEven,
     npv,
     irr: irr(upfront, rows.map((r) => r.cashflow)),
     totalNet: cumulative,

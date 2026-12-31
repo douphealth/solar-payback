@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { DirectoryExplorer, type DirectoryFilters } from "@/components/DirectoryExplorer";
 import { CITIES, SITE_URL } from "@/lib/cities";
+import { SourceNotice } from "@/components/SourceNotice";
 import { getDirectoryProfiles } from "@/lib/pvgis.functions";
 
 const T = "Compare solar yield by city | SolarPayback";
@@ -40,7 +41,8 @@ function Cities() {
   return <div className="min-h-screen"><SiteHeader /><main className="mx-auto max-w-6xl px-5 py-12">
     <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Independent solar intelligence</p>
     <h1 className="mt-3 max-w-3xl text-4xl font-semibold sm:text-6xl">Compare the sun before you compare quotes.</h1>
-    <p className="mt-4 max-w-2xl text-lg text-muted-foreground">Live PVGIS production estimates, consistent assumptions and a calculator for your real bill. No installer rankings, sponsored positions or invented market prices.</p>
+    <p className="mt-4 max-w-2xl text-lg text-muted-foreground">PVGIS production estimates, consistent assumptions and a calculator for your real bill. No installer rankings, sponsored positions or invented market prices.</p>
+    <SourceNotice profiles={entries.map((e) => e.profile)} />
     <DirectoryExplorer entries={entries} filters={filters} onFilters={(next) => void navigate({ to: "/cities", search: next, replace: true })} />
   </main><SiteFooter /></div>;
 }

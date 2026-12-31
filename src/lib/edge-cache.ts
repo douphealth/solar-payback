@@ -2,6 +2,8 @@
 // A page younger than `ttl` is served as is. Between `ttl` and `ttl + swr` the cached copy is served
 // immediately and re-rendered in the background, so visitors and crawlers almost never wait for a
 // full render. Only anonymous GET requests for HTML that rendered with 200 and set no cookie are stored.
+// A page rendered from backup data (header x-solar-data) is kept briefly and never replaces a page that
+// was rendered from live data: during a long PVGIS outage that would wipe every good copy.
 
 // Unique per build (vite.config.ts `define`). Part of the cache key, so a deploy never serves HTML that
 // points at the previous build's JS/CSS files (Pages keeps only the current deployment's assets).
@@ -10,6 +12,7 @@ const BUILD = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev";
 
 type Ctx = { waitUntil?(p: Promise<unknown>): void } | undefined;
 type CacheStorageCF = { default: Cache };
+const DEGRADED = { ttl: 30 * 60, swr: 24 * 60 * 60 };
 type Opts = { ttl: number; swr?: number; skip?: (path: string) => boolean; ttlFor?: (path: string) => { ttl: number; swr?: number } | null };
 
 export async function withEdgeCache(request: Request, ctx: unknown, opts: Opts, render: () => Promise<Response>): Promise<Response> {
@@ -24,11 +27,14 @@ export async function withEdgeCache(request: Request, ctx: unknown, opts: Opts, 
   const key = new Request(keyUrl.toString(), { method: "GET" });
   const c = ctx as Ctx;
 
-  const store = async (response: Response): Promise<void> => {
+  const store = async (response: Response, keepsGoodCopy = false): Promise<void> => {
     const type = response.headers.get("content-type") ?? "";
     if (response.status !== 200 || !type.includes("text/html") || response.headers.has("set-cookie")) return;
+    const degraded = response.headers.has("x-solar-data");
+    if (degraded && keepsGoodCopy) return;
+    const life = degraded ? DEGRADED : { ttl, swr };
     const stored = new Response(response.body, response);
-    stored.headers.set("cache-control", `public, max-age=${ttl + swr}`);
+    stored.headers.set("cache-control", `public, max-age=${life.ttl + life.swr}`);
     stored.headers.set("x-cached-at", String(Date.now()));
     await cache.put(key, stored).catch(() => undefined);
   };
@@ -37,16 +43,18 @@ export async function withEdgeCache(request: Request, ctx: unknown, opts: Opts, 
     const hit = await cache.match(key);
     if (hit) {
       const age = (Date.now() - Number(hit.headers.get("x-cached-at") ?? 0)) / 1000;
+      const good = !hit.headers.has("x-solar-data");
+      const life = good ? { ttl, swr } : DEGRADED;
       const res = new Response(hit.body, hit);
       res.headers.delete("x-cached-at");
       res.headers.set("cache-control", "public, max-age=0, must-revalidate");
-      if (age < ttl) {
+      if (age < life.ttl) {
         res.headers.set("x-edge-cache", "HIT");
         return res;
       }
-      if (age < ttl + swr && c?.waitUntil) {
+      if (age < life.ttl + life.swr && c?.waitUntil) {
         res.headers.set("x-edge-cache", "STALE");
-        c.waitUntil(render().then(store).catch(() => undefined)); // refresh for the next visitor
+        c.waitUntil(render().then((r) => store(r, good)).catch(() => undefined)); // refresh for the next visitor
         return res;
       }
     }

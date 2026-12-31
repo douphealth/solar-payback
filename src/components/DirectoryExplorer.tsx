@@ -29,9 +29,9 @@ export function DirectoryExplorer({ entries, filters, onFilters }: { entries: Di
 
   return <>
     <div className="mt-8 grid gap-4 sm:grid-cols-3">
-      <Summary label="Cities with live data" value={`${available.length} of ${entries.length}`} />
+      <Summary label="Cities with solar data" value={`${available.length} of ${entries.length}`} />
       <Summary label="Directory average" value={average ? `${num(average)} kWh/kWp` : "—"} />
-      <Summary label="Highest current yield" value={highest ? `${highest.city.name} · ${num(highest.profile!.annualKwhPerKwp)}` : "—"} />
+      <Summary label="Highest yield" value={highest ? `${highest.city.name} · ${num(highest.profile!.annualKwhPerKwp)}` : "—"} />
     </div>
     <section className="mt-8 rounded-3xl border border-border bg-card p-5 shadow-soft" aria-label="Directory filters">
       <div className="grid gap-4 md:grid-cols-[1fr_220px_220px]">
@@ -50,7 +50,7 @@ export function DirectoryExplorer({ entries, filters, onFilters }: { entries: Di
         const checked = selected.includes(city.slug);
         const reference = profile ? calculate({ ...DEFAULTS, annualKwhPerKwp: profile.annualKwhPerKwp }) : null;
         return <div key={city.slug} className="grid gap-4 border-b border-border px-5 py-5 last:border-0 md:grid-cols-[44px_1.2fr_1fr_1fr_1fr_36px] md:items-center md:py-4">
-          <label className="flex h-8 w-8 items-center justify-center rounded-md border border-input cursor-pointer" title={`Select ${city.name} for comparison`}><input type="checkbox" className="sr-only" checked={checked} disabled={!checked && selected.length >= 3} onChange={() => toggle(city.slug)} aria-label={`Compare ${city.name}`} /><span className={`grid h-5 w-5 place-items-center rounded ${checked ? "bg-primary text-primary-foreground" : "bg-background"}`}>{checked && <Check className="h-3.5 w-3.5" />}</span></label>
+          <label className="flex h-11 w-11 items-center justify-center rounded-md border border-input cursor-pointer focus-within:ring-2 focus-within:ring-ring" title={`Select ${city.name} for comparison`}><input type="checkbox" className="sr-only" checked={checked} disabled={!checked && selected.length >= 3} onChange={() => toggle(city.slug)} aria-label={`Compare ${city.name}`} /><span className={`grid h-5 w-5 place-items-center rounded ${checked ? "bg-primary text-primary-foreground" : "bg-background"}`}>{checked && <Check className="h-3.5 w-3.5" />}</span></label>
           <div><Link to="/cities/$slug" params={{ slug: city.slug }} className="font-display text-xl font-semibold hover:text-primary">{city.name}</Link><p className="mt-0.5 text-sm text-muted-foreground"><MapPin className="mr-1 inline h-3 w-3" /><Link to="/countries/$slug" params={{ slug: city.countrySlug }} className="hover:text-primary">{city.country}</Link></p></div>
           <DataPoint label="Annual yield" value={profile ? `${num(profile.annualKwhPerKwp)} kWh/kWp` : "Unavailable"} />
           <DataPoint label="5 kWp year 1" value={profile ? `${num(profile.annualKwhPerKwp * 5)} kWh` : "—"} />
@@ -60,7 +60,7 @@ export function DirectoryExplorer({ entries, filters, onFilters }: { entries: Di
       })}
       {!filtered.length && <p className="p-10 text-center text-muted-foreground">No cities match these filters. Try a broader search.</p>}
     </section>
-    <p className="mt-4 text-xs leading-relaxed text-muted-foreground">PVGIS fixed-system estimate: 30° tilt, south-facing, 14% losses. *Reference payback uses illustrative defaults ({money(DEFAULTS.costPerKw, "EUR")}/kWp in EUR for comparison only), not local market prices. Open a city to enter your quote and currency.</p>
+    <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Fixed system: 30° tilt, south-facing, 14% losses. *Reference payback uses the same example for every city ({money(DEFAULTS.costPerKw, "EUR")}/kWp, {money(DEFAULTS.importPrice, "EUR", 2)}/kWh, a new inverter in year {DEFAULTS.inverterReplacementYear}), not local market prices. Payback at each country's average electricity price: <Link to="/solar-payback-by-country" className="underline hover:text-primary">comparison by country</Link>.</p>
   </>;
 }
 

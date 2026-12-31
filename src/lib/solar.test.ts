@@ -21,6 +21,17 @@ describe("solar engine", () => {
     expect(withReplacement.totalNet).toBeCloseTo(without.totalNet - 1200, 6);
     expect(withReplacement.lcoe).toBeGreaterThan(without.lcoe);
   });
+  it("counts payback from the year the balance stays positive, not from a first crossing undone by a replacement", () => {
+    // 5,000 cost, 500 a year: balance is 0 in year 10, then -1,000 in year 12 after a 2,000 replacement, positive again in year 14
+    const r = calculate({ ...base, systemKw: 5, costPerKw: 1000, annualKwhPerKwp: 1000, selfUsePct: 100, annualUsageKwh: 5000, importPrice: 0.1, inverterReplacementYear: 12, inverterReplacementCost: 2000 });
+    expect(r.firstBreakEven).toBeCloseTo(10, 6);
+    expect(r.payback).toBeCloseTo(14, 6);
+  });
+  it("ignores a replacement planned after the end of the analysis instead of failing", () => {
+    const r = calculate({ ...base, lifetime: 10, inverterReplacementYear: 12, inverterReplacementCost: 1200 });
+    expect(r.years.every((y) => y.replacement === 0)).toBe(true);
+  });
+  it("finds a return above 100% a year", () => { expect(irr(100, [300])).toBeCloseTo(200, 3); });
   it("escalates maintenance independently", () => {
     const r = calculate({ ...base, omPerKwYear: 20, omEscalationPct: 5 });
     expect(r.years[0]!.om).toBe(100);

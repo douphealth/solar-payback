@@ -4,6 +4,7 @@ import { CONTRACT_ITEMS, installerQuestions, type AuditInput, type AuditResult, 
 import { money, num } from "./solar";
 import type { SolarProfile } from "./pvgis.functions";
 import type { Scenario } from "./scenarios";
+import { isBackup, sourceDetail } from "./solar-source";
 import { MONTH_SHORT, PDF_COLOR, PDF_CONTENT_W, PDF_MARGIN, PDF_W, PdfReport, pdfText, reportReference, reportSlug } from "./pdf-report";
 
 export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, input: AuditInput, r: AuditResult) {
@@ -21,6 +22,7 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
   const { doc } = report;
   const model = r.model;
   const base = input.base;
+  const backup = isBackup(profile), src = backup ? "Backup estimate" : "PVGIS";
   const severityColor = (severity: Severity) => severity === "pass" ? PDF_COLOR.green : severity === "caution" ? PDF_COLOR.sun : PDF_COLOR.red;
 
   // Cover / executive decision brief.
@@ -61,7 +63,7 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
     ["Independent simple payback", model.payback == null ? `Beyond ${base.lifetime} years` : `${num(model.payback, 1)} years`],
     ["Net upfront quote", $(model.upfront)],
     [`NPV at ${base.discountPct}%`, $(model.npv)],
-    ["PVGIS year-1 generation", `${num(r.pvgisAnnualKwh)} kWh`],
+    [`${src} year-1 generation`, `${num(r.pvgisAnnualKwh)} kWh`],
     ["Installer generation claim", input.claimedAnnualKwh ? `${num(input.claimedAnnualKwh)} kWh` : "Not stated"],
     ["Contract protections confirmed", `${r.contractScore.met} / ${r.contractScore.total}`],
   ]);
@@ -76,7 +78,7 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
   });
 
   // Findings with evidence and next action.
-  report.section("01  /  Exceptions", "Detailed findings & priorities", "Each finding is derived from the entered quote, the PVGIS baseline or the shared financial model. Resolve red flags first, then document every clarification in writing.");
+  report.section("01  /  Exceptions", "Detailed findings & priorities", "Each finding is derived from the entered quote, the solar-data baseline or the shared financial model. Resolve red flags first, then document every clarification in writing.");
   r.findings.forEach((finding, index) => {
     report.font(10.5, true, PDF_COLOR.ink);
     const titleLines = doc.splitTextToSize(pdfText(finding.title), PDF_CONTENT_W - 29) as string[];
@@ -100,19 +102,19 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
   report.callout("Evidence standard", "A 'pass' means the entered claim falls within this report's screening threshold; it does not prove future performance. Where no installer claim was supplied, the report says 'not stated' rather than inventing a comparison.", "sun");
 
   // Generation forensics.
-  report.section("02  /  Generation", "Solar-resource forensics", "The independent baseline is the PVGIS response for the exact coordinates and roof settings. Differences can arise from modelling choices as well as weather; a gap is a question to resolve, not automatic proof of misrepresentation.");
+  report.section("02  /  Generation", "Solar-resource forensics", `${backup ? "PVGIS was not reachable. The baseline is a backup estimate from NASA POWER data for these coordinates and roof settings, so the yield check allows 10 extra percentage points. Repeat the audit when PVGIS answers." : "The independent baseline is the PVGIS response for the exact coordinates and roof settings."} Differences can arise from modelling choices as well as weather; a gap is a question to resolve, not automatic proof of misrepresentation.`);
   report.keyValues([
-    ["PVGIS database / reference period", `${profile.radiationDb} / ${profile.period}`],
-    ["PVGIS response retrieved", `${profile.fetchedAt.slice(0, 10)}${profile.stale ? " / stale cached fallback" : ""}`],
+    ["Solar data source", sourceDetail(profile)],
+    ["Solar data retrieved", `${profile.fetchedAt.slice(0, 10)}${profile.stale ? " / stale cached fallback" : ""}`],
     ["Coordinates", `${scenario.place.lat.toFixed(5)}, ${scenario.place.lon.toFixed(5)}`],
     ["Roof modelled", `${profile.angle} deg tilt / ${profile.aspect} deg aspect / ${profile.loss}% losses`],
-    ["PVGIS specific year-1 yield", `${num(profile.annualKwhPerKwp)} kWh/kWp`],
+    [`${src} specific year-1 yield`, `${num(profile.annualKwhPerKwp)} kWh/kWp`],
     ["Installer specific yield", r.claimedYieldPerKwp ? `${num(r.claimedYieldPerKwp)} kWh/kWp` : "Not stated"],
-    ["Claim difference vs PVGIS", r.yieldGapPct == null ? "Not testable - no claim entered" : `${r.yieldGapPct >= 0 ? "+" : ""}${num(r.yieldGapPct, 1)}%`],
-    ["Year-to-year variability supplied", profile.yearToYearSdKwh ? `1 SD: ${num(profile.yearToYearSdKwh * base.systemKw)} kWh/year for this system` : "Not available in the PVGIS response"],
+    [`Claim difference vs ${backup ? "backup" : "PVGIS"}`, r.yieldGapPct == null ? "Not testable - no claim entered" : `${r.yieldGapPct >= 0 ? "+" : ""}${num(r.yieldGapPct, 1)}%`],
+    ["Year-to-year variability supplied", profile.yearToYearSdKwh ? `1 SD: ${num(profile.yearToYearSdKwh * base.systemKw)} kWh/year for this system` : "Not available"],
     ["Array size", `${num(base.systemKw, 2)} kWp`],
   ], 82);
-  report.h2("Monthly generation profile", "Monthly PVGIS values are scaled by the entered array size. They are long-term model estimates, not guaranteed monthly output.");
+  report.h2("Monthly generation profile", "Monthly modelled values are scaled by the entered array size. They are long-term model estimates, not guaranteed monthly output.");
   report.monthlyChart(profile.monthly.map((month) => month.kwh * base.systemKw), "kWh");
   const sorted = [...profile.monthly].sort((a, b) => a.kwh - b.kwh);
   report.paragraph(`Strongest month: ${MONTH_SHORT[sorted[11]!.month - 1]}. Weakest month: ${MONTH_SHORT[sorted[0]!.month - 1]}. The annual financial model uses a single self-consumption percentage and therefore does not capture seasonal mismatch between generation and demand.`);
@@ -181,7 +183,7 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
   if (r.claimModel) {
     report.h2("Sensitivity to the installer's generation claim", "This counterfactual changes only annual yield. It is not an endorsement of the claim.");
     report.table(
-      ["Metric", "PVGIS baseline", "Installer-yield counterfactual"],
+      ["Metric", `${src} baseline`, "Installer-yield counterfactual"],
       [
         ["Simple payback", model.payback == null ? "Beyond horizon" : `${num(model.payback, 1)} yrs`, r.claimModel.payback == null ? "Beyond horizon" : `${num(r.claimModel.payback, 1)} yrs`],
         ["Year-1 savings", $(model.year1Savings), $(r.claimModel.year1Savings)],
@@ -238,10 +240,10 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
   });
 
   // Methodology is its own clean closing section so it cannot be orphaned.
-  report.section("07  /  Governance", "Methodology, provenance & limitations", "This closing record defines what the dossier can and cannot establish. Keep it with the source quote and the PVGIS settings used.");
+  report.section("07  /  Governance", "Methodology, provenance & limitations", "This closing record defines what the dossier can and cannot establish. Keep it with the source quote and the roof settings used.");
   report.h2("Evidence hierarchy");
   report.keyValues([
-    ["Location-specific solar evidence", `EU JRC PVGIS 5.3 / ${profile.radiationDb} / ${profile.period}`],
+    ["Location-specific solar evidence", sourceDetail(profile)],
     ["Installer claims", "User-entered values; not independently read from the original quote"],
     ["Contract status", "User-entered confirmations; verify against signed documents"],
     ["Competing prices", "Only user-entered quotes; no external market-price benchmark"],
@@ -249,8 +251,8 @@ export async function exportAuditPdf(scenario: Scenario, profile: SolarProfile, 
     ["Report processing", "Generated on-device; the report workflow does not upload the quote"],
   ], 82);
   report.h2("Calculation method");
-  report.paragraph("Generation: EU JRC PVGIS 5.3 PVcalc, crystalline silicon, fixed mounting, terrain horizon, entered tilt, aspect and system losses. Official tool: https://re.jrc.ec.europa.eu/pvg_tools/en/. Solar data (c) European Union, PVGIS. PVGIS estimates long-term solar resource; actual output varies with weather, shading, equipment, availability and installation quality.");
-  report.paragraph("Economics: annual cash flows with separate import and export escalation, geometric module degradation, escalating maintenance and an optional one-off inverter replacement. Self-used generation is capped by annual electricity usage. Simple payback is interpolated in the crossing year; NPV discounts all annual flows and upfront cost; IRR solves the annual series. Break-even installed price uses bisection for NPV = 0 across the model's allowed 100-10,000 currency/kWp range.");
+  report.paragraph(backup ? "Generation: monthly irradiation and temperature from the NASA Langley Research Center POWER Project (https://power.larc.nasa.gov/), converted to the entered tilt, aspect and system losses. In the places compared, the result was up to 10% below PVGIS for sloped roofs. Terrain horizon is not included." : "Generation: EU JRC PVGIS 5.3 PVcalc, crystalline silicon, fixed mounting, terrain horizon, entered tilt, aspect and system losses. Official tool: https://re.jrc.ec.europa.eu/pvg_tools/en/. Solar data (c) European Union, PVGIS. PVGIS estimates long-term solar resource; actual output varies with weather, shading, equipment, availability and installation quality.");
+  report.paragraph("Economics: annual cash flows with separate import and export escalation, geometric module degradation, escalating maintenance and an optional one-off inverter replacement. Self-used generation is capped by annual electricity usage. Simple payback is the point from which the undiscounted balance stays positive; NPV discounts all annual flows and upfront cost; IRR solves the annual series. Break-even installed price uses bisection for NPV = 0 across the model's allowed 100-50,000 currency/kWp range.");
   report.paragraph("Audit scoring: fixed deductions for claim gaps, downside performance, competing-quote differences, battery economics and unconfirmed contract items. Thresholds are screening heuristics, not statistical confidence intervals. The grade should prioritise questions, not replace professional due diligence.");
   report.h2("Material exclusions");
   report.paragraph("No hourly load or generation matching, battery dispatch or degradation, shading-object survey, structural or electrical assessment, roof ownership review, planning review, financing, taxes, insurance, tariff eligibility, grant eligibility, curtailment, downtime, residual value or installer credit assessment. Confirm these with appropriately qualified independent professionals and official sources.");

@@ -57,6 +57,8 @@ export const COUNTRY_GUIDES: CountryGuide[] = [
   { slug: "malta", name: "Malta", currency: "EUR", language: "Maltese and English", officialSource: "https://www.energywateragency.gov.mt/", officialSourceLabel: "Energy and Water Agency", intro: "Use the live yield as a baseline, then account for limited roof space, shading and the exact installation quote.", checklist: ["Confirm current grant and export arrangements.", "Use usable roof area rather than a target system size.", "Include roof preparation and grid-connection costs."] },
 ];
 
+/** Country name inside a sentence: "in the Netherlands", "in Greece". */
+export const inText = (name: string) => (name === "Netherlands" || name === "United Kingdom" ? `the ${name}` : name);
 export const getCity = (slug: string) => CITIES.find((c) => c.slug === slug);
 export const getCountry = (slug: string) => COUNTRY_GUIDES.find((c) => c.slug === slug);
 export const citiesForCountry = (slug: string) => CITIES.filter((c) => c.countrySlug === slug);
