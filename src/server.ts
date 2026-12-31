@@ -53,7 +53,16 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // Worker CPU limit was producing intermittent 503s (error 1102) for crawlers. Pages hold no
 // per-user data (scenarios live in the browser), so a short shared cache is safe.
 const HTML_CACHE_SECONDS = 6 * 60 * 60;
-const CACHEABLE_PREFIXES = ["/cities", "/countries", "/compare", "/methodology", "/about", "/privacy", "/terms", "/contact"];
+const CACHEABLE_PREFIXES = ["/cities", "/countries", "/compare", "/calculator", "/solar-payback-by-country", "/balkonkraftwerk-rechner", "/methodology", "/about", "/privacy", "/terms", "/contact"];
+// A city page without any solar figure is a temporary fault, not a page: 503 tells search engines to come
+// back later instead of dropping it from the index.
+function temporaryOutage(request: Request, response: Response): Response {
+  if (response.status !== 200 || !response.headers.has("x-solar-none") || !new URL(request.url).pathname.startsWith("/cities/")) return response;
+  const out = new Response(response.body, { status: 503, headers: response.headers });
+  out.headers.set("retry-after", "3600");
+  out.headers.set("cache-control", "no-store");
+  return out;
+}
 function isCacheable(request: Request) {
   if (request.method !== "GET") return false;
   const url = new URL(request.url);
@@ -67,7 +76,7 @@ export default {
     const render = async () => {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return seoRewrite(request, await normalizeCatastrophicSsrResponse(response));
+      return seoRewrite(request, temporaryOutage(request, await normalizeCatastrophicSsrResponse(response)));
     };
     try {
       // Data changes only on deploy: fresh for 6 h, then served instantly while re-rendering for up to

@@ -8,6 +8,7 @@ import { money, num, type Inputs } from "@/lib/solar";
 import type { SolarProfile } from "@/lib/pvgis.functions";
 import type { Scenario } from "@/lib/scenarios";
 import type { Currency } from "@/lib/cities";
+import { isBackup } from "@/lib/solar-source";
 
 const SEV: Record<Severity, { icon: typeof CheckCircle2; cls: string; label: string }> = {
   pass: { icon: CheckCircle2, cls: "text-success", label: "Pass" },
@@ -15,8 +16,10 @@ const SEV: Record<Severity, { icon: typeof CheckCircle2; cls: string; label: str
   fail: { icon: XCircle, cls: "text-destructive", label: "Red flag" },
 };
 
-export function QuoteAudit({ base, profile, scenario, currency }: { base: Inputs; profile: SolarProfile; scenario: Scenario | null; currency: Currency }) {
-  const [claimKwh, setClaimKwh] = useState(0);
+export function QuoteAudit({ base, profile, scenario, currency, ownYield }: { base: Inputs; profile: SolarProfile; scenario: Scenario | null; currency: Currency; ownYield?: number | undefined }) {
+  const backup = isBackup(profile), source = backup ? "backup estimate" : "PVGIS";
+  const [typedKwh, setClaimKwh] = useState(0);
+  const claimKwh = typedKwh || (ownYield ? Math.round(ownYield * base.systemKw) : 0);
   const [claimPayback, setClaimPayback] = useState(0);
   const [claimSavings, setClaimSavings] = useState(0);
   const [batteryCost, setBatteryCost] = useState(0);
@@ -31,8 +34,8 @@ export function QuoteAudit({ base, profile, scenario, currency }: { base: Inputs
     yearToYearSdKwhPerKwp: profile.yearToYearSdKwh,
     battery: batteryCost > 0 ? { cost: batteryCost, selfUsePctWith: batterySelf } : null,
     otherQuoteCostPerKw: others.split(/[,;\s]+/).map(Number).filter((n) => Number.isFinite(n) && n > 0),
-    contract, currency,
-  }), [currency, base, claimKwh, claimPayback, claimSavings, profile.yearToYearSdKwh, batteryCost, batterySelf, others, contract]);
+    contract, currency, source, yieldTolerancePct: backup ? 10 : 0,
+  }), [currency, source, backup, base, claimKwh, claimPayback, claimSavings, profile.yearToYearSdKwh, batteryCost, batterySelf, others, contract]);
   const r = useMemo(() => { try { return runAudit(input); } catch { return null; } }, [input]);
 
   async function download() {
@@ -51,7 +54,7 @@ export function QuoteAudit({ base, profile, scenario, currency }: { base: Inputs
       <div className="bg-night p-6 text-night-foreground">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-primary-glow"><FileSearch className="h-4 w-4" />Independent quote audit</p>
         <h2 id="audit-title" className="mt-2 text-2xl font-semibold sm:text-3xl">Is your installer's quote telling the truth?</h2>
-        <p className="mt-2 max-w-2xl text-sm text-night-muted">Enter what the installer promised. We test each claim against PVGIS satellite data for this exact roof and stress-test the economics. The figures above (cost, tariff, self-use) are treated as the quote.</p>
+        <p className="mt-2 max-w-2xl text-sm text-night-muted">Enter what the installer promised. We test each claim against {backup ? "our backup estimate from NASA satellite data (PVGIS is not answering, so the yield check is 10 points more tolerant)" : "PVGIS satellite data"} for this roof and stress-test the economics. The figures above (cost, tariff, self-use) are treated as the quote.</p>
       </div>
       <div className="grid gap-6 p-6 lg:grid-cols-2">
         <div className="space-y-5">
@@ -76,8 +79,8 @@ export function QuoteAudit({ base, profile, scenario, currency }: { base: Inputs
               <div><p className="text-xs uppercase tracking-widest text-muted-foreground">Audit score {r.score}/100</p><p className="mt-1 font-semibold leading-snug">{r.verdict}</p></div>
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <Mini label="PVGIS year-1 output" value={`${num(r.pvgisAnnualKwh)} kWh`} />
-              <Mini label="Claim vs PVGIS" value={r.yieldGapPct == null ? "—" : `${r.yieldGapPct >= 0 ? "+" : ""}${num(r.yieldGapPct, 1)}%`} />
+              <Mini label={`${backup ? "Backup" : "PVGIS"} year-1 output`} value={`${num(r.pvgisAnnualKwh)} kWh`} />
+              <Mini label={`Claim vs ${source}`} value={r.yieldGapPct == null ? "—" : `${r.yieldGapPct >= 0 ? "+" : ""}${num(r.yieldGapPct, 1)}%`} />
               <Mini label="Independent payback" value={r.model.payback == null ? "Never" : `${num(r.model.payback, 1)} yrs`} />
               <Mini label="Break-even price" value={r.breakEvenCostPerKw == null ? "—" : `${money(r.breakEvenCostPerKw, currency)}/kWp`} />
             </div>

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import { CityComparison } from "@/components/CityComparison";
 import { CITIES, SITE_URL } from "@/lib/cities";
+import { SourceNotice } from "@/components/SourceNotice";
 import { getDirectoryProfiles } from "@/lib/pvgis.functions";
 
 const T = "Compare solar production in European cities | SolarPayback";
@@ -24,5 +25,5 @@ export const Route = createFileRoute("/compare")({
 function ComparePage() {
   const { entries } = Route.useLoaderData();
   const { cities = ["athens", "london"] } = Route.useSearch();
-  return <div className="min-h-screen"><SiteHeader /><main className="mx-auto max-w-6xl px-5 py-12"><p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Side-by-side</p><h1 className="mt-3 text-4xl font-semibold sm:text-6xl">City solar comparison</h1><p className="mt-4 max-w-2xl text-lg text-muted-foreground">Same assumptions, live solar profiles, clear differences. Choose a city to see where production and seasonality diverge.</p><CityComparison entries={entries} selected={cities} /></main><SiteFooter /></div>;
+  return <div className="min-h-screen"><SiteHeader /><main className="mx-auto max-w-6xl px-5 py-12"><p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">Side-by-side</p><h1 className="mt-3 text-4xl font-semibold sm:text-6xl">City solar comparison</h1><p className="mt-4 max-w-2xl text-lg text-muted-foreground">Same assumptions, clear differences. Choose a city to see where production and seasonality diverge.</p><SourceNotice profiles={entries.map((e) => e.profile)} /><CityComparison entries={entries} selected={cities} /></main><SiteFooter /></div>;
 }

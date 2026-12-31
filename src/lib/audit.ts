@@ -1,6 +1,6 @@
 // Pure quote-audit engine. Compares installer claims against PVGIS and the shared financial model.
 // No invented market benchmarks: every check uses PVGIS, the user's own figures or explicit model maths.
-import { calculate, money, type Inputs, type Result } from "./solar";
+import { calculate, MAX_COST_PER_KW, money, type Inputs, type Result } from "./solar";
 import type { Currency } from "./cities";
 
 export type ContractKey =
@@ -30,6 +30,8 @@ export type AuditInput = {
   otherQuoteCostPerKw: number[]; // user's competing quotes; never invented benchmarks
   contract: Partial<Record<ContractKey, boolean>>;
   currency?: Currency;
+  source?: string; // name of the independent yield source, "PVGIS" unless a backup estimate is in use
+  yieldTolerancePct?: number; // extra tolerance when that source is coarser than PVGIS
 };
 
 export type Severity = "pass" | "caution" | "fail";
@@ -59,7 +61,7 @@ const pct = (a: number, b: number) => ((a - b) / b) * 100;
 /** Highest installed cost per kWp at which the system still has NPV >= 0 (bisection on the pure model). */
 export function breakEvenCostPerKw(base: Inputs): number | null {
   const npvAt = (c: number) => calculate({ ...base, costPerKw: c }).npv;
-  let lo = 100, hi = 10000;
+  let lo = 100, hi = MAX_COST_PER_KW;
   if (npvAt(lo) < 0) return null;
   if (npvAt(hi) >= 0) return hi;
   for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (npvAt(m) >= 0) lo = m; else hi = m; }
@@ -72,6 +74,7 @@ export function runAudit(a: AuditInput): AuditResult {
   const findings: Finding[] = [];
   let score = 100;
   const pvgisAnnualKwh = model.year1Generation;
+  const src = a.source ?? "PVGIS", tol = a.yieldTolerancePct ?? 0;
 
   // 1. Yield claim vs PVGIS satellite baseline
   let yieldGapPct: number | null = null, claimedYieldPerKwp: number | null = null, claimModel: Result | null = null;
@@ -80,9 +83,9 @@ export function runAudit(a: AuditInput): AuditResult {
     claimedYieldPerKwp = a.claimedAnnualKwh / a.base.systemKw;
     const sdPct = a.yearToYearSdKwhPerKwp && a.base.annualKwhPerKwp ? (a.yearToYearSdKwhPerKwp / a.base.annualKwhPerKwp) * 100 : 0;
     if (claimedYieldPerKwp >= 100 && claimedYieldPerKwp <= 3000) claimModel = calculate({ ...a.base, annualKwhPerKwp: claimedYieldPerKwp });
-    if (yieldGapPct > 12) { score -= 25; findings.push({ area: "Yield", severity: "fail", title: `Generation claim is ${yieldGapPct.toFixed(1)}% above PVGIS`, detail: `The quote promises ${Math.round(a.claimedAnnualKwh)} kWh/yr; PVGIS long-term data for this roof gives ${Math.round(pvgisAnnualKwh)} kWh/yr${sdPct ? ` (normal year-to-year variation ±${sdPct.toFixed(1)}%)` : ""}. Ask the installer for their software, irradiance source, loss and shading assumptions in writing.` }); }
-    else if (yieldGapPct > 5) { score -= 10; findings.push({ area: "Yield", severity: "caution", title: `Generation claim is ${yieldGapPct.toFixed(1)}% above PVGIS`, detail: `Moderately optimistic. Check whether the installer used lower system losses than the modelled PVGIS scenario, and whether the claim is for year 1 only.` }); }
-    else findings.push({ area: "Yield", severity: "pass", title: yieldGapPct < -5 ? `Generation claim is conservative (${yieldGapPct.toFixed(1)}% vs PVGIS)` : "Generation claim is consistent with PVGIS", detail: `Claim ${Math.round(a.claimedAnnualKwh)} kWh/yr vs PVGIS ${Math.round(pvgisAnnualKwh)} kWh/yr.` });
+    if (yieldGapPct > 12 + tol) { score -= 25; findings.push({ area: "Yield", severity: "fail", title: `Generation claim is ${yieldGapPct.toFixed(1)}% above ${src}`, detail: `The quote promises ${Math.round(a.claimedAnnualKwh)} kWh/yr; the ${src} long-term figure for this roof is ${Math.round(pvgisAnnualKwh)} kWh/yr${sdPct ? ` (normal year-to-year variation ±${sdPct.toFixed(1)}%)` : ""}. Ask the installer for their software, irradiance source, loss and shading assumptions in writing.` }); }
+    else if (yieldGapPct > 5 + tol) { score -= 10; findings.push({ area: "Yield", severity: "caution", title: `Generation claim is ${yieldGapPct.toFixed(1)}% above ${src}`, detail: `Moderately optimistic. Check whether the installer used lower system losses than the modelled ${src} scenario, and whether the claim is for year 1 only.` }); }
+    else findings.push({ area: "Yield", severity: "pass", title: yieldGapPct < -5 ? `Generation claim is conservative (${yieldGapPct.toFixed(1)}% vs ${src})` : `Generation claim is consistent with ${src}`, detail: `Claim ${Math.round(a.claimedAnnualKwh)} kWh/yr vs ${src} ${Math.round(pvgisAnnualKwh)} kWh/yr.` });
   } else { score -= 8; findings.push({ area: "Yield", severity: "caution", title: "No annual generation figure stated", detail: "A quote without a written generation estimate cannot be verified. Request one with the method used." }); }
 
   // 2. Payback claim

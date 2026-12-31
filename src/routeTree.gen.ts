@@ -20,6 +20,7 @@ import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ScenariosRouteImport } from './routes/scenarios'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SolarPaybackByCountryRouteImport } from './routes/solar-payback-by-country'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as CitiesIndexRouteImport } from './routes/cities.index'
 import { Route as CitiesSlugRouteImport } from './routes/cities.$slug'
@@ -80,6 +81,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SolarPaybackByCountryRoute = SolarPaybackByCountryRouteImport.update({
+  id: '/solar-payback-by-country',
+  path: '/solar-payback-by-country',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/scenarios': typeof ScenariosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solar-payback-by-country': typeof SolarPaybackByCountryRoute
   '/terms': typeof TermsRoute
   '/cities/$slug': typeof CitiesSlugRoute
   '/countries/$slug': typeof CountriesSlugRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/scenarios': typeof ScenariosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solar-payback-by-country': typeof SolarPaybackByCountryRoute
   '/terms': typeof TermsRoute
   '/cities/$slug': typeof CitiesSlugRoute
   '/countries/$slug': typeof CountriesSlugRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/scenarios': typeof ScenariosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/solar-payback-by-country': typeof SolarPaybackByCountryRoute
   '/terms': typeof TermsRoute
   '/cities/$slug': typeof CitiesSlugRoute
   '/countries/$slug': typeof CountriesSlugRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scenarios'
     | '/sitemap.xml'
+    | '/solar-payback-by-country'
     | '/terms'
     | '/cities/$slug'
     | '/countries/$slug'
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scenarios'
     | '/sitemap.xml'
+    | '/solar-payback-by-country'
     | '/terms'
     | '/cities/$slug'
     | '/countries/$slug'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/scenarios'
     | '/sitemap.xml'
+    | '/solar-payback-by-country'
     | '/terms'
     | '/cities/$slug'
     | '/countries/$slug'
@@ -219,6 +231,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ScenariosRoute: typeof ScenariosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SolarPaybackByCountryRoute: typeof SolarPaybackByCountryRoute
   TermsRoute: typeof TermsRoute
   CitiesSlugRoute: typeof CitiesSlugRoute
   CountriesSlugRoute: typeof CountriesSlugRoute
@@ -304,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/solar-payback-by-country': {
+      id: '/solar-payback-by-country'
+      path: '/solar-payback-by-country'
+      fullPath: '/solar-payback-by-country'
+      preLoaderRoute: typeof SolarPaybackByCountryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -347,6 +367,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ScenariosRoute: ScenariosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SolarPaybackByCountryRoute: SolarPaybackByCountryRoute,
   TermsRoute: TermsRoute,
   CitiesSlugRoute: CitiesSlugRoute,
   CountriesSlugRoute: CountriesSlugRoute,
